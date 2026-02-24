@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wasalt AI Video OS — Developer Implementation Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0a0a0f;
+    --paper: #f5f3ee;
+    --cream: #ede9e0;
+    --accent: #ff4820;
+    --accent2: #7c3aed;
+    --steel: #2a2a3a;
+    --muted: #6b6b7a;
+    --border: #d4d0c8;
+    --code-bg: #12121a;
+    --code-text: #e8e4d9;
+    --green: #22c55e;
+    --yellow: #f59e0b;
+    --blue: #3b82f6;
+    --phase1: #ff4820;
+    --phase2: #7c3aed;
+    --phase3: #059669;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 80px 60px 60px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -120px; right: -120px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(124,58,237,0.25) 0%, transparent 70%);
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -80px; left: 200px;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(255,72,32,0.2) 0%, transparent 70%);
+  }
+  .hero-badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    background: var(--accent);
+    color: white;
+    padding: 5px 12px;
+    border-radius: 3px;
+    margin-bottom: 28px;
+  }
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(38px, 6vw, 72px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    max-width: 900px;
+    margin-bottom: 20px;
+    position: relative;
+    z-index: 1;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero-sub {
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 17px;
+    color: rgba(245,243,238,0.6);
+    max-width: 600px;
+    margin-bottom: 40px;
+    position: relative;
+    z-index: 1;
+  }
+  .hero-meta {
+    display: flex;
+    gap: 40px;
+    position: relative;
+    z-index: 1;
+    flex-wrap: wrap;
+  }
+  .hero-stat {
+    border-left: 2px solid var(--accent);
+    padding-left: 16px;
+  }
+  .hero-stat .num {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--paper);
+    display: block;
+  }
+  .hero-stat .lbl {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(245,243,238,0.5);
+  }
+
+  /* ── LAYOUT ── */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 40px;
+  }
+
+  /* ── TIMELINE STRIP ── */
+  .timeline-strip {
+    background: var(--steel);
+    color: var(--paper);
+    padding: 32px 60px;
+    display: flex;
+    gap: 0;
+    align-items: stretch;
+    overflow-x: auto;
+  }
+  .tl-block {
+    flex: 1;
+    min-width: 200px;
+    padding: 20px 24px;
+    border-right: 1px solid rgba(255,255,255,0.1);
+    position: relative;
+  }
+  .tl-block:last-child { border-right: none; }
+  .tl-phase {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-bottom: 6px;
+  }
+  .tl-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  .tl-dates {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .tl-date-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+  .tl-track { font-family: 'JetBrains Mono', monospace; font-size: 10px; opacity: 0.5; }
+  .tl-days {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .p1 { color: var(--phase1); }
+  .p2 { color: var(--phase2); }
+  .p3 { color: var(--phase3); }
+  .tl-total {
+    background: var(--accent);
+    padding: 20px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 160px;
+  }
+  .tl-total .lbl { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.8; margin-bottom: 4px; }
+  .tl-total .val { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; line-height: 1; }
+
+  /* ── SECTION HEADS ── */
+  .section {
+    padding: 70px 60px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section:nth-child(even) { background: var(--cream); }
+
+  .section-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-tag::before {
+    content: '';
+    display: inline-block;
+    width: 24px;
+    height: 2px;
+    background: currentColor;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(24px, 3.5vw, 40px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 10px;
+  }
+  .section-desc {
+    color: var(--muted);
+    max-width: 680px;
+    margin-bottom: 40px;
+    font-size: 15px;
+  }
+
+  /* ── PHASE HEADER ── */
+  .phase-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    margin-bottom: 40px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+  }
+  .phase-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 80px;
+    font-weight: 800;
+    line-height: 1;
+    opacity: 0.06;
+    flex-shrink: 0;
+    margin-top: -10px;
+  }
+  .phase-info { flex: 1; }
+  .phase-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 3px;
+    margin-bottom: 12px;
+    color: white;
+  }
+  .phase-badge.p1 { background: var(--phase1); }
+  .phase-badge.p2 { background: var(--phase2); }
+  .phase-badge.p3 { background: var(--phase3); }
+  .phase-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+  }
+  .phase-desc { color: var(--muted); max-width: 600px; }
+  .phase-timeline {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .pt-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    padding: 5px 14px;
+    border-radius: 100px;
+    color: var(--muted);
+  }
+  .pt-pill strong { color: var(--ink); }
+
+  /* ── WEEK GRID ── */
+  .week-grid {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+  .week-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 120px 1fr;
+  }
+  .week-label {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+  .week-label .wk {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-bottom: 4px;
+  }
+  .week-label .wk-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .week-label .date-range {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    opacity: 0.4;
+    margin-top: 4px;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .week-body { padding: 20px 24px; }
+  .week-deliverable {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 8px;
+    color: var(--ink);
+  }
+  .week-tasks {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 14px;
+  }
+  .week-tasks li {
+    font-size: 13px;
+    color: var(--muted);
+    padding-left: 16px;
+    position: relative;
+  }
+  .week-tasks li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-size: 11px;
+  }
+  .week-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tool-chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    background: var(--cream);
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+    border-radius: 4px;
+    color: var(--steel);
+  }
+  .tool-chip.highlight { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  /* ── CODE BLOCKS ── */
+  .code-section { margin: 24px 0; }
+  .code-header {
+    background: #1e1e2e;
+    color: rgba(232,228,217,0.6);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 10px 18px;
+    border-radius: 8px 8px 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    letter-spacing: 0.05em;
+  }
+  .code-lang {
+    background: rgba(255,255,255,0.08);
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+    color: var(--green);
+  }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.7;
+    padding: 24px 18px;
+    border-radius: 0 0 8px 8px;
+    overflow-x: auto;
+    margin: 0;
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+  .kw { color: #c792ea; }
+  .str { color: #c3e88d; }
+  .cmt { color: #546e7a; font-style: italic; }
+  .fn { color: #82aaff; }
+  .num { color: #f78c6c; }
+  .var-c { color: #ffcb6b; }
+  .op { color: #89ddff; }
+
+  /* ── TOOL STACK ── */
+  .tool-stack {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    margin: 28px 0;
+  }
+  .tool-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .tool-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+  .tool-icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    background: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    margin-bottom: 12px;
+  }
+  .tool-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .tool-purpose {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .tool-cost {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--green);
+    background: rgba(34,197,94,0.08);
+    border: 1px solid rgba(34,197,94,0.2);
+    padding: 3px 10px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+  .tool-phase-tags {
+    display: flex;
+    gap: 4px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .tpt {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    color: white;
+    letter-spacing: 0.05em;
+  }
+  .tpt.p1 { background: var(--phase1); }
+  .tpt.p2 { background: var(--phase2); }
+  .tpt.p3 { background: var(--phase3); }
+
+  /* ── UAT TABLE ── */
+  .uat-table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13px; }
+  .uat-table th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 10px 14px;
+    background: var(--ink);
+    color: rgba(245,243,238,0.6);
+    border: none;
+  }
+  .uat-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .uat-table tr:nth-child(even) td { background: rgba(0,0,0,0.02); }
+  .uat-table tr:hover td { background: rgba(255,72,32,0.03); }
+  .check-col { font-weight: 600; color: var(--ink); }
+  .owner-col { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+  .criteria-col { color: var(--steel); }
+  .evidence-col { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--blue); }
+
+  /* ── COST TABLE ── */
+  .cost-table {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 28px 0;
+  }
+  .cost-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    text-align: center;
+  }
+  .cost-card .phase-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .cost-card .per-video {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+  }
+  .cost-card .per-video span { font-size: 14px; font-weight: 400; color: var(--muted); }
+  .cost-card .monthly {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .cost-card .monthly strong { color: var(--ink); }
+
+  /* ── RISK PILLS ── */
+  .risk-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+    margin: 20px 0;
+  }
+  .risk-card {
+    border-radius: 8px;
+    padding: 16px 18px;
+    border: 1px solid;
+  }
+  .risk-card.risk { background: rgba(255,72,32,0.04); border-color: rgba(255,72,32,0.2); }
+  .risk-card.assumption { background: rgba(245,158,11,0.04); border-color: rgba(245,158,11,0.2); }
+  .risk-card.exclusion { background: rgba(107,107,122,0.05); border-color: rgba(107,107,122,0.2); }
+  .risk-type {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+  .risk-card.risk .risk-type { color: var(--phase1); }
+  .risk-card.assumption .risk-type { color: var(--yellow); }
+  .risk-card.exclusion .risk-type { color: var(--muted); }
+  .risk-item { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+  .risk-mitigation { font-size: 12px; color: var(--muted); }
+
+  /* ── DIVIDER ── */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 32px 0;
+  }
+
+  /* ── CALLOUT ── */
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: rgba(255,72,32,0.04);
+    padding: 16px 20px;
+    border-radius: 0 6px 6px 0;
+    margin: 20px 0;
+    font-size: 13.5px;
+  }
+  .callout.info { border-color: var(--blue); background: rgba(59,130,246,0.05); }
+  .callout.warn { border-color: var(--yellow); background: rgba(245,158,11,0.05); }
+  .callout .callout-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── NAV ── */
+  .toc {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 40px 60px;
+    display: flex;
+    gap: 60px;
+    flex-wrap: wrap;
+  }
+  .toc-col h4 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: rgba(245,243,238,0.4);
+    margin-bottom: 14px;
+  }
+  .toc-col a {
+    display: block;
+    color: rgba(245,243,238,0.7);
+    text-decoration: none;
+    font-size: 13px;
+    padding: 3px 0;
+    transition: color 0.2s;
+  }
+  .toc-col a:hover { color: var(--accent); }
+  .toc-col a::before { content: '→ '; font-size: 11px; color: var(--accent); opacity: 0.6; }
+
+  /* ── STEP LIST ── */
+  .step-list { display: flex; flex-direction: column; gap: 0; margin: 20px 0; }
+  .step-item {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 0;
+  }
+  .step-num-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .step-circle {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    z-index: 1;
+  }
+  .step-line {
+    width: 2px;
+    background: var(--border);
+    flex: 1;
+    margin: 4px 0;
+  }
+  .step-item:last-child .step-line { display: none; }
+  .step-content {
+    padding: 0 0 28px 16px;
+  }
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 6px;
+    padding-top: 5px;
+  }
+  .step-body { font-size: 13px; color: var(--muted); }
+
+  /* ── FOOTER ── */
+  footer {
+    background: var(--ink);
+    color: rgba(245,243,238,0.4);
+    padding: 32px 60px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: gap;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .hero, .section, .timeline-strip, .toc, footer { padding-left: 20px; padding-right: 20px; }
+    .week-card { grid-template-columns: 1fr; }
+    .week-label { padding: 12px 16px; text-align: left; flex-direction: row; gap: 12px; align-items: center; }
+    .cost-table { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 32px; }
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .hero > * { animation: fadeUp 0.6s ease forwards; }
+  .hero > *:nth-child(1) { animation-delay: 0s; }
+  .hero > *:nth-child(2) { animation-delay: 0.1s; }
+  .hero > *:nth-child(3) { animation-delay: 0.2s; }
+  .hero > *:nth-child(4) { animation-delay: 0.3s; }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">Developer Implementation Guide · v1.0</div>
+  <h1>Wasalt AI Video<br><span>Operating System</span></h1>
+  <p class="hero-sub">Complete build-from-scratch roadmap for developers — deadlines, tools, code, and step-by-step instructions to go from zero to a scalable AI-powered Instagram Reels machine.</p>
+  <div class="hero-meta">
+    <div class="hero-stat"><span class="num">90</span><span class="lbl">Fast-Track Days</span></div>
+    <div class="hero-stat"><span class="num">140</span><span class="lbl">Standard Days</span></div>
+    <div class="hero-stat"><span class="num">3</span><span class="lbl">Build Phases</span></div>
+    <div class="hero-stat"><span class="num">~$510</span><span class="lbl">Max Monthly Tools</span></div>
+  </div>
+</div>
+
+<!-- TOC -->
+<nav class="toc">
+  <div class="toc-col">
+    <h4>Overview</h4>
+    <a href="#overview">Project Summary</a>
+    <a href="#stack">Full Tech Stack</a>
+    <a href="#costs">Cost Breakdown</a>
+  </div>
+  <div class="toc-col">
+    <h4>Phase 1 · Foundation</h4>
+    <a href="#p1-weeks">Week-by-Week Plan</a>
+    <a href="#p1-setup">Environment Setup</a>
+    <a href="#p1-code">Core Code</a>
+    <a href="#p1-uat">UAT Checklist</a>
+  </div>
+  <div class="toc-col">
+    <h4>Phase 2 · Optimization</h4>
+    <a href="#p2-weeks">Week-by-Week Plan</a>
+    <a href="#p2-routing">Model Router</a>
+    <a href="#p2-testing">Variant Testing</a>
+    <a href="#p2-uat">UAT Checklist</a>
+  </div>
+  <div class="toc-col">
+    <h4>Phase 3 · Scale</h4>
+    <a href="#p3-weeks">Week-by-Week Plan</a>
+    <a href="#p3-auto">Automation Loop</a>
+    <a href="#p3-handoff">Handoff Pack</a>
+    <a href="#p3-uat">UAT Checklist</a>
+  </div>
+</nav>
+
+<!-- TIMELINE STRIP -->
+<div class="timeline-strip">
+  <div class="tl-block">
+    <div class="tl-phase">Phase 1</div>
+    <div class="tl-name">Foundation & Control</div>
+    <div class="tl-dates">
+      <div class="tl-date-row"><span class="tl-track">Standard</span><span class="tl-days p1">56 days</span></div>
+      <div class="tl-date-row"><span class="tl-track">Fast-Track</span><span class="tl-days p1">28 days</span></div>
+    </div>
+  </div>
+  <div class="tl-block">
+    <div class="tl-phase">Phase 2</div>
+    <div class="tl-name">Pilot & Optimization</div>
+    <div class="tl-dates">
+      <div class="tl-date-row"><span class="tl-track">Standard</span><span class="tl-days p2">42 days</span></div>
+      <div class="tl-date-row"><span class="tl-track">Fast-Track</span><span class="tl-days p2">28 days</span></div>
+    </div>
+  </div>
+  <div class="tl-block">
+    <div class="tl-phase">Phase 3</div>
+    <div class="tl-name">Scale & Hand-off</div>
+    <div class="tl-dates">
+      <div class="tl-date-row"><span class="tl-track">Standard</span><span class="tl-days p3">42 days</span></div>
+      <div class="tl-date-row"><span class="tl-track">Fast-Track</span><span class="tl-days p3">28 days</span></div>
+    </div>
+  </div>
+  <div class="tl-total">
+    <div class="lbl">Fast-Track Total</div>
+    <div class="val">84 days</div>
+  </div>
+</div>
+
+<!-- ===================== OVERVIEW ===================== -->
+<section class="section" id="overview">
+  <div class="section-tag">Project Context</div>
+  <h2 class="section-title">What We're Building</h2>
+  <p class="section-desc">Wasalt currently generates content manually with no feedback loops, no quality gates, and no AI video generation. This system replaces that with a fully automated pipeline triggered via WhatsApp, producing AI-generated Instagram Reels with analytics-driven prompt updates.</p>
+
+  <div class="callout">
+    <div class="callout-title">Scope Boundary</div>
+    This plan commits to <strong>process quality outcomes</strong>, not guaranteed business KPIs like follower count or conversion rates. All deliverables are operational.
+  </div>
+
+  <h3 style="font-family:'Syne',sans-serif;font-weight:700;margin:32px 0 16px;font-size:18px;">Current Pain Points → Target State</h3>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+    <div style="background:rgba(255,72,32,0.05);border:1px solid rgba(255,72,32,0.15);border-radius:8px;padding:20px;">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--phase1);margin-bottom:12px;font-weight:700;">AS-IS (Current)</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase1);">✗</span> GPT-5.2 for copywriting (suboptimal)
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase1);">✗</span> HeyGen avatar slideshows (low quality)
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase1);">✗</span> No auto-feedback mechanism
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase1);">✗</span> No weekly performance reports
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase1);">✗</span> No actual AI video generation
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase1);">✗</span> No prompt engineering best practices
+        </li>
+      </ul>
+    </div>
+    <div style="background:rgba(5,150,105,0.05);border:1px solid rgba(5,150,105,0.15);border-radius:8px;padding:20px;">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--phase3);margin-bottom:12px;font-weight:700;">TO-BE (Target)</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase3);">✓</span> Claude Opus 4.6 / Kimi K2.5 for copy
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase3);">✓</span> Veo 3.1 / Sora 2 / Kling 3.0 video gen
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase3);">✓</span> Auto-feedback loop updating prompts
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase3);">✓</span> Weekly automated analytics reports
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase3);">✓</span> Higgsfield/Kie.ai model routing
+        </li>
+        <li style="font-size:13px;color:var(--steel);padding-left:20px;position:relative;">
+          <span style="position:absolute;left:0;color:var(--phase3);">✓</span> WhatsApp intake → full Reel pipeline
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TECH STACK ===================== -->
+<section class="section" id="stack">
+  <div class="section-tag">Infrastructure</div>
+  <h2 class="section-title">Full Tech Stack</h2>
+  <p class="section-desc">Every tool used across all three phases. Install and configure these before writing any code.</p>
+
+  <div class="tool-stack">
+    <div class="tool-card">
+      <div class="tool-icon">⚙️</div>
+      <div class="tool-name">OpenClaw + Hetzner VPS</div>
+      <div class="tool-purpose">WhatsApp intake agent, workflow orchestration, automatic feedback loops, rollback triggers. Hosted on Hetzner VPS (CX21 is sufficient).</div>
+      <div class="tool-cost">~$6-12/mo VPS</div>
+      <div class="tool-phase-tags"><span class="tpt p1">Phase 1</span><span class="tpt p2">Phase 2</span><span class="tpt p3">Phase 3</span></div>
+    </div>
+    <div class="tool-card">
+      <div class="tool-icon">🎬</div>
+      <div class="tool-name">Higgsfield</div>
+      <div class="tool-purpose">High-control photorealistic AI video generation. Primary video generation tool for quality-sensitive content and winner refinement.</div>
+      <div class="tool-cost">Pay per generation</div>
+      <div class="tool-phase-tags"><span class="tpt p1">Phase 1</span><span class="tpt p2">Phase 2</span><span class="tpt p3">Phase 3</span></div>
+    </div>
+    <div class="tool-card">
+      <div class="tool-icon">🤖</div>
+      <div class="tool-name">Claude Opus 4.6</div>
+      <div class="tool-purpose">Primary copywriting model for scripts, captions, and hashtags. Superior brand voice adherence over GPT-5.2. Use Kimi K2.5 for volume runs.</div>
+      <div class="tool-cost">API token-based</div>
+      <div class="tool-phase-tags"><span class="tpt p1">Phase 1</span><span class="tpt p2">Phase 2</span><span class="tpt p3">Phase 3</span></div>
+    </div>
+    <div class="tool-card">
+      <div class="tool-icon">👁️</div>
+      <div class="tool-name">OpenCV</div>
+      <div class="tool-purpose">Property image quality scoring — blur detection, composition analysis, brightness normalization before feeding to video generation.</div>
+      <div class="tool-cost">Free (open source)</div>
+      <div class="tool-phase-tags"><span class="tpt p1">Phase 1</span><span class="tpt p2">Phase 2</span><span class="tpt p3">Phase 3</span></div>
+    </div>
+    <div class="tool-card">
+      <div class="tool-icon">🎯</div>
+      <div class="tool-name">Kie.ai (tentative)</div>
+      <div class="tool-purpose">Model routing hub — dispatches between Veo 3.1, Sora 2, Kling 3.0, and Seedance 2.0 (when available) based on content type and quality gate.</div>
+      <div class="tool-cost">Usage-based</div>
+      <div class="tool-phase-tags"><span class="tpt p2">Phase 2</span><span class="tpt p3">Phase 3</span></div>
+    </div>
+    <div class="tool-card">
+      <div class="tool-icon">🎨</div>
+      <div class="tool-name">Glif (tentative)</div>
+      <div class="tool-purpose">Instagram packaging utilities — cover art generation, caption overlay rendering, brand-consistent visual formatting at speed.</div>
+      <div class="tool-cost">Usage-based</div>
+      <div class="tool-phase-tags"><span class="tpt p2">Phase 2</span><span class="tpt p3">Phase 3</span></div>
+    </div>
+    <div class="tool-card">
+      <div class="tool-icon">📊</div>
+      <div class="tool-name">Plublish</div>
+      <div class="tool-purpose">Instagram-native publishing scheduler. Handles cover, caption, hashtags in proper format. Replaces the current manual posting workflow.</div>
+      <div class="tool-cost">Monthly SaaS fee</div>
+      <div class="tool-phase-tags"><span class="tpt p1">Phase 1</span><span class="tpt p2">Phase 2</span><span class="tpt p3">Phase 3</span></div>
+    </div>
+    <div class="tool-card">
+      <div class="tool-icon">💬</div>
+      <div class="tool-name">WhatsApp Business API</div>
+      <div class="tool-purpose">Content request intake channel. Team sends property brief via WhatsApp → triggers OpenClaw pipeline automatically.</div>
+      <div class="tool-cost">Per-message pricing</div>
+      <div class="tool-phase-tags"><span class="tpt p1">Phase 1</span><span class="tpt p2">Phase 2</span><span class="tpt p3">Phase 3</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== COSTS ===================== -->
+<section class="section" id="costs">
+  <div class="section-tag">Budget Planning</div>
+  <h2 class="section-title">Conservative Tool Costs</h2>
+  <p class="section-desc">Estimated costs at 30 videos/month. These are tool costs only — does not include service/agency fees.</p>
+  <div class="cost-table">
+    <div class="cost-card">
+      <div class="phase-name">Phase 1 · Foundation</div>
+      <div class="per-video">$6–12 <span>per video</span></div>
+      <div class="monthly">Monthly at 30 videos: <strong>$180 – $360</strong></div>
+    </div>
+    <div class="cost-card">
+      <div class="phase-name">Phase 2 · Optimization</div>
+      <div class="per-video">$10–22 <span>per video</span></div>
+      <div class="monthly">Monthly at 30 videos: <strong>$300 – $660</strong></div>
+    </div>
+    <div class="cost-card">
+      <div class="phase-name">Phase 3 · Scale</div>
+      <div class="per-video">$8–17 <span>per video</span></div>
+      <div class="monthly">Monthly at 30 videos: <strong>$240 – $510</strong></div>
+    </div>
+  </div>
+  <div class="callout warn">
+    <div class="callout-title">⚠️ Cost Note</div>
+    Phase 2 costs peak due to variant testing (3–5 versions per concept). Phase 3 drops as the router selects cheaper models for non-hero content. All figures exclude VPS hosting (~$12/mo) and WhatsApp API messaging fees.
+  </div>
+</section>
+
+<!-- ===================== PHASE 1 ===================== -->
+<section class="section" id="phase1">
+  <div class="phase-header">
+    <div class="phase-num">1</div>
+    <div class="phase-info">
+      <div class="phase-badge p1">● Phase 1</div>
+      <div class="phase-title">Foundation & Control</div>
+      <p class="phase-desc">Build a stable weekly content system with clear quality controls. Goal: a stable operating model your team can trust and run repeatedly without heroics.</p>
+      <div class="phase-timeline">
+        <div class="pt-pill">Standard: <strong>8 weeks (56 days)</strong></div>
+        <div class="pt-pill">Fast-Track: <strong>4 weeks (28 days)</strong></div>
+        <div class="pt-pill">Start date: <strong>Day 1</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- P1 WEEK PLAN -->
+  <div id="p1-weeks">
+    <div class="section-tag">Week-by-Week Plan</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:24px;">Standard Track (8 Weeks)</h3>
+
+    <div class="week-grid">
+
+      <div class="week-card">
+        <div class="week-label" style="background:#1a1a2e;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">1–2</div>
+          <div class="date-range">Days 1–14</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Onboarding + Prompt System Upgrade</div>
+          <ul class="week-tasks">
+            <li>Provision Hetzner VPS (CX21, Ubuntu 22.04). Install Node.js 20, Python 3.11, Docker.</li>
+            <li>Clone and configure OpenClaw — connect to WhatsApp Business API sandbox.</li>
+            <li>Collect brand guardrails from Wasalt marketing team (tone, restrictions, property types).</li>
+            <li>Build brand-safe prompt library: 10+ templates for scripts, captions, hashtags.</li>
+            <li>Get Marketing Approver sign-off on all prompt templates.</li>
+            <li>Set up Anthropic API key, test Claude Opus 4.6 copywriting pipeline.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip highlight">Hetzner VPS</span>
+            <span class="tool-chip highlight">OpenClaw</span>
+            <span class="tool-chip">Claude Opus 4.6</span>
+            <span class="tool-chip">WhatsApp API</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-label" style="background:#1a1a2e;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">3–4</div>
+          <div class="date-range">Days 15–28</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Baseline Performance Dashboard + Weekly Metrics Workflow</div>
+          <ul class="week-tasks">
+            <li>Connect Instagram Graph API to pull reach, plays, shares, saves per Reel.</li>
+            <li>Build Google Sheets or Notion dashboard auto-populated weekly via cron job.</li>
+            <li>Set up automated weekly email/WhatsApp report via OpenClaw workflow.</li>
+            <li>Define and document quality thresholds (minimum scores to approve a video).</li>
+            <li>Test full intake→brief→copy→report cycle end-to-end once.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip highlight">Instagram Graph API</span>
+            <span class="tool-chip">Google Sheets API</span>
+            <span class="tool-chip">OpenClaw cron</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-label" style="background:#1a1a2e;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">5–6</div>
+          <div class="date-range">Days 29–42</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Property Image Scoring + AI Video Generation Pipeline</div>
+          <ul class="week-tasks">
+            <li>Implement OpenCV image scoring: blur (Laplacian variance), brightness, composition.</li>
+            <li>Set minimum score threshold (e.g. Laplacian > 100, brightness 80–200).</li>
+            <li>Integrate Higgsfield API: send approved property images + script → receive video.</li>
+            <li>Build retry logic: if video fails quality check, re-prompt with adjusted parameters.</li>
+            <li>Test 10 full property → video runs. Document any edge cases.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip highlight">OpenCV</span>
+            <span class="tool-chip highlight">Higgsfield API</span>
+            <span class="tool-chip">Python 3.11</span>
+            <span class="tool-chip">Claude Opus 4.6</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-label" style="background:#1a1a2e;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">7–8</div>
+          <div class="date-range">Days 43–56</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Instagram Template Pack v1 + Personal AI Content Assistant Handoff</div>
+          <ul class="week-tasks">
+            <li>Build posting templates: hook variants (3 styles), caption structures, cover overlays.</li>
+            <li>Integrate Plublish API for scheduled, Instagram-native publishing.</li>
+            <li>Document all workflows as SOPs non-technical staff can follow.</li>
+            <li>Run Phase 1 UAT checklist (see below) — all 5 checks must pass.</li>
+            <li>Conduct Phase 1 acceptance meeting; get sign-off from Marketing Approver.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip highlight">Plublish API</span>
+            <span class="tool-chip">Canva / Figma templates</span>
+            <span class="tool-chip">OpenClaw</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- P1 SETUP CODE -->
+  <div id="p1-setup">
+    <div class="divider"></div>
+    <div class="section-tag">Developer Setup</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:20px;">Environment Setup — Day 1</h3>
+
+    <div class="code-section">
+      <div class="code-header">
+        <span>hetzner-vps-bootstrap.sh · Run as root on fresh Ubuntu 22.04</span>
+        <span class="code-lang">bash</span>
+      </div>
+      <pre><span class="cmt">#!/bin/bash
+# Wasalt AI Video OS — VPS Bootstrap Script
+# Run: bash bootstrap.sh</span>
+
+<span class="fn">apt-get</span> update <span class="op">&&</span> <span class="fn">apt-get</span> upgrade -y
+
+<span class="cmt"># Install Node.js 20 (LTS)</span>
+<span class="fn">curl</span> -fsSL https://deb.nodesource.com/setup_20.x | <span class="fn">bash</span> -
+<span class="fn">apt-get</span> install -y nodejs
+
+<span class="cmt"># Install Python 3.11 + pip</span>
+<span class="fn">apt-get</span> install -y python3.11 python3.11-venv python3-pip
+
+<span class="cmt"># Install Docker (for OpenClaw container)</span>
+<span class="fn">curl</span> -fsSL https://get.docker.com | <span class="fn">bash</span>
+<span class="fn">usermod</span> -aG docker $USER
+
+<span class="cmt"># Install OpenCV system deps</span>
+<span class="fn">apt-get</span> install -y libopencv-dev python3-opencv ffmpeg
+
+<span class="cmt"># Create project structure</span>
+<span class="fn">mkdir</span> -p /opt/wasalt/{prompts,pipeline,reports,assets,logs}
+<span class="fn">cd</span> /opt/wasalt
+
+<span class="cmt"># Python virtual env for pipeline</span>
+<span class="fn">python3.11</span> -m venv .venv
+<span class="fn">source</span> .venv/bin/activate
+<span class="fn">pip</span> install anthropic opencv-python-headless requests pillow python-dotenv schedule
+
+<span class="cmt"># Create .env file (fill in values)</span>
+<span class="fn">cat</span> <span class="op">></span> .env <span class="op"><<</span> EOF
+ANTHROPIC_API_KEY=your_key_here
+HIGGSFIELD_API_KEY=your_key_here
+INSTAGRAM_ACCESS_TOKEN=your_token_here
+INSTAGRAM_ACCOUNT_ID=your_account_id
+WHATSAPP_API_TOKEN=your_token_here
+PLUBLISH_API_KEY=your_key_here
+EOF
+
+<span class="fn">echo</span> <span class="str">"✅ Bootstrap complete. Fill in .env before running pipeline."</span></pre>
+    </div>
+
+    <div class="code-section">
+      <div class="code-header">
+        <span>image_scorer.py · OpenCV property image quality gate</span>
+        <span class="code-lang">python</span>
+      </div>
+      <pre><span class="kw">import</span> cv2
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> dataclasses <span class="kw">import</span> dataclass
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+
+
+@dataclass
+<span class="kw">class</span> <span class="fn">ImageScore</span>:
+    path: str
+    sharpness: float     <span class="cmt"># Laplacian variance — higher = sharper</span>
+    brightness: float    <span class="cmt"># Mean pixel value 0–255</span>
+    contrast: float      <span class="cmt"># Std deviation of pixel values</span>
+    passed: bool
+    rejection_reason: str <span class="op">|</span> <span class="kw">None</span>
+
+
+<span class="cmt"># Quality thresholds — adjust after first 10 runs</span>
+THRESHOLDS = {
+    <span class="str">"sharpness_min"</span>: <span class="num">100.0</span>,
+    <span class="str">"brightness_min"</span>: <span class="num">80.0</span>,
+    <span class="str">"brightness_max"</span>: <span class="num">200.0</span>,
+    <span class="str">"contrast_min"</span>: <span class="num">30.0</span>,
+}
+
+
+<span class="kw">def</span> <span class="fn">score_image</span>(image_path: str) <span class="op">-></span> ImageScore:
+    img = cv2.<span class="fn">imread</span>(image_path)
+    <span class="kw">if</span> img <span class="kw">is</span> <span class="kw">None</span>:
+        <span class="kw">raise</span> <span class="fn">ValueError</span>(<span class="str">f"Cannot read image: {image_path}"</span>)
+
+    gray = cv2.<span class="fn">cvtColor</span>(img, cv2.COLOR_BGR2GRAY)
+
+    sharpness = cv2.<span class="fn">Laplacian</span>(gray, cv2.CV_64F).<span class="fn">var</span>()
+    brightness = <span class="fn">float</span>(np.<span class="fn">mean</span>(gray))
+    contrast = <span class="fn">float</span>(np.<span class="fn">std</span>(gray))
+
+    <span class="cmt"># Check each threshold</span>
+    rejection = <span class="kw">None</span>
+    <span class="kw">if</span> sharpness < THRESHOLDS[<span class="str">"sharpness_min"</span>]:
+        rejection = <span class="str">f"Too blurry (sharpness={sharpness:.1f}, min={THRESHOLDS['sharpness_min']})"</span>
+    <span class="kw">elif</span> brightness < THRESHOLDS[<span class="str">"brightness_min"</span>]:
+        rejection = <span class="str">f"Too dark (brightness={brightness:.1f})"</span>
+    <span class="kw">elif</span> brightness > THRESHOLDS[<span class="str">"brightness_max"</span>]:
+        rejection = <span class="str">f"Too bright/overexposed (brightness={brightness:.1f})"</span>
+    <span class="kw">elif</span> contrast < THRESHOLDS[<span class="str">"contrast_min"</span>]:
+        rejection = <span class="str">f"Low contrast (contrast={contrast:.1f})"</span>
+
+    <span class="kw">return</span> <span class="fn">ImageScore</span>(
+        path=image_path,
+        sharpness=sharpness,
+        brightness=brightness,
+        contrast=contrast,
+        passed=rejection <span class="kw">is</span> <span class="kw">None</span>,
+        rejection_reason=rejection,
+    )
+
+
+<span class="kw">def</span> <span class="fn">batch_score</span>(folder: str) <span class="op">-></span> list[ImageScore]:
+    results = []
+    <span class="kw">for</span> f <span class="kw">in</span> Path(folder).<span class="fn">glob</span>(<span class="str">"*.{jpg,jpeg,png}"</span>):
+        results.<span class="fn">append</span>(<span class="fn">score_image</span>(<span class="fn">str</span>(f)))
+    passed = [r <span class="kw">for</span> r <span class="kw">in</span> results <span class="kw">if</span> r.passed]
+    failed = [r <span class="kw">for</span> r <span class="kw">in</span> results <span class="kw">if</span> <span class="kw">not</span> r.passed]
+    <span class="fn">print</span>(<span class="str">f"✅ {len(passed)} passed | ❌ {len(failed)} rejected"</span>)
+    <span class="kw">return</span> results</pre>
+    </div>
+
+    <div id="p1-code">
+      <div class="code-section">
+        <div class="code-header">
+          <span>copywriter.py · Claude Opus 4.6 script + caption + hashtag generator</span>
+          <span class="code-lang">python</span>
+        </div>
+        <pre><span class="kw">import</span> anthropic
+<span class="kw">import</span> json
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+<span class="kw">import</span> os
+
+client = anthropic.<span class="fn">Anthropic</span>(api_key=os.environ[<span class="str">"ANTHROPIC_API_KEY"</span>])
+
+<span class="cmt"># Brand guardrails — lock these in kickoff week</span>
+BRAND_GUARDRAILS = <span class="str">"""
+You are a real estate content writer for Wasalt, a premium Saudi property portal.
+Brand tone: Professional yet approachable. Aspirational but honest.
+Language: English (default) or Arabic (if instructed).
+Never: Make unverifiable price claims. Use generic superlatives without specifics.
+Always: Lead with the most compelling property feature. Include a clear CTA.
+Format: Return ONLY valid JSON. No markdown fences.
+"""</span>
+
+SCRIPT_PROMPT = <span class="str">"""
+Given this property brief, generate Instagram Reel content.
+
+Property: {property_name}
+Type: {property_type}
+Location: {location}
+Key features: {features}
+Price range: {price_range}
+Target audience: {audience}
+
+Return JSON with these exact keys:
+{{
+  "hook": "First 3 seconds spoken text (max 12 words, creates curiosity)",
+  "script": "Full 30-45 second narration script",
+  "caption": "Instagram caption (150-200 words, includes emojis, ends with CTA)",
+  "hashtags": ["list", "of", "20-25", "hashtags"],
+  "cover_text": "Text overlay for Reel cover thumbnail (max 6 words)"
+}}
+"""</span>
+
+
+<span class="kw">def</span> <span class="fn">generate_content</span>(property_brief: dict) <span class="op">-></span> dict:
+    prompt = SCRIPT_PROMPT.<span class="fn">format</span>(**property_brief)
+    
+    message = client.messages.<span class="fn">create</span>(
+        model=<span class="str">"claude-opus-4-6"</span>,
+        max_tokens=<span class="num">1500</span>,
+        system=BRAND_GUARDRAILS,
+        messages=[{<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: prompt}]
+    )
+    
+    raw = message.content[<span class="num">0</span>].text.<span class="fn">strip</span>()
+    
+    <span class="kw">try</span>:
+        <span class="kw">return</span> json.<span class="fn">loads</span>(raw)
+    <span class="kw">except</span> json.JSONDecodeError:
+        <span class="cmt"># Strip any accidental markdown fences</span>
+        cleaned = raw.<span class="fn">replace</span>(<span class="str">"```json"</span>, <span class="str">""</span>).<span class="fn">replace</span>(<span class="str">"```"</span>, <span class="str">""</span>).<span class="fn">strip</span>()
+        <span class="kw">return</span> json.<span class="fn">loads</span>(cleaned)
+
+
+<span class="cmt"># Example usage</span>
+<span class="kw">if</span> __name__ == <span class="str">"__main__"</span>:
+    brief = {
+        <span class="str">"property_name"</span>: <span class="str">"Al Nakheel Residence"</span>,
+        <span class="str">"property_type"</span>: <span class="str">"3BR Apartment"</span>,
+        <span class="str">"location"</span>: <span class="str">"Riyadh, Al Olaya District"</span>,
+        <span class="str">"features"</span>: <span class="str">"Panoramic city views, smart home, gym, rooftop pool"</span>,
+        <span class="str">"price_range"</span>: <span class="str">"SAR 1.2M – 1.8M"</span>,
+        <span class="str">"audience"</span>: <span class="str">"Young professionals and families"</span>
+    }
+    content = <span class="fn">generate_content</span>(brief)
+    <span class="fn">print</span>(json.<span class="fn">dumps</span>(content, indent=<span class="num">2</span>, ensure_ascii=<span class="kw">False</span>))</pre>
+      </div>
+
+      <div class="code-section">
+        <div class="code-header">
+          <span>video_gen.py · Higgsfield API integration with retry logic</span>
+          <span class="code-lang">python</span>
+        </div>
+        <pre><span class="kw">import</span> requests
+<span class="kw">import</span> time
+<span class="kw">import</span> os
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+
+HIGGSFIELD_BASE = <span class="str">"https://api.higgsfield.ai/v1"</span>
+HEADERS = {<span class="str">"Authorization"</span>: <span class="str">f"Bearer {os.environ['HIGGSFIELD_API_KEY']}"</span>}
+
+<span class="cmt"># Phase 1: single-model path (Higgsfield only)
+# Phase 2+: replaced by router in router.py</span>
+
+<span class="kw">def</span> <span class="fn">generate_video</span>(
+    image_path: str,
+    script: str,
+    style: str = <span class="str">"cinematic"</span>,
+    duration: int = <span class="num">30</span>,
+    max_retries: int = <span class="num">3</span>
+) <span class="op">-></span> str:
+    <span class="str">"""
+    Submit image + script to Higgsfield, poll for completion.
+    Returns: path to downloaded video file.
+    """</span>
+    <span class="kw">for</span> attempt <span class="kw">in</span> <span class="fn">range</span>(max_retries):
+        <span class="fn">print</span>(<span class="str">f"  🎬 Attempt {attempt + 1}/{max_retries}"</span>)
+        
+        <span class="cmt"># Submit generation job</span>
+        <span class="kw">with</span> <span class="fn">open</span>(image_path, <span class="str">"rb"</span>) <span class="kw">as</span> img_file:
+            resp = requests.<span class="fn">post</span>(
+                <span class="str">f"{HIGGSFIELD_BASE}/generate"</span>,
+                headers=HEADERS,
+                files={<span class="str">"image"</span>: img_file},
+                data={
+                    <span class="str">"prompt"</span>: script,
+                    <span class="str">"style"</span>: style,
+                    <span class="str">"duration"</span>: duration,
+                    <span class="str">"aspect_ratio"</span>: <span class="str">"9:16"</span>,  <span class="cmt"># Instagram Reels format</span>
+                    <span class="str">"resolution"</span>: <span class="str">"1080x1920"</span>
+                }
+            )
+        resp.<span class="fn">raise_for_status</span>()
+        job_id = resp.json()[<span class="str">"job_id"</span>]
+        
+        <span class="cmt"># Poll for completion (max 10 minutes)</span>
+        <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(<span class="num">60</span>):
+            time.<span class="fn">sleep</span>(<span class="num">10</span>)
+            status_resp = requests.<span class="fn">get</span>(
+                <span class="str">f"{HIGGSFIELD_BASE}/jobs/{job_id}"</span>,
+                headers=HEADERS
+            )
+            status = status_resp.json()
+            
+            <span class="kw">if</span> status[<span class="str">"status"</span>] == <span class="str">"completed"</span>:
+                video_url = status[<span class="str">"output_url"</span>]
+                output_path = <span class="str">f"/opt/wasalt/assets/video_{job_id}.mp4"</span>
+                <span class="fn">_download</span>(video_url, output_path)
+                <span class="fn">print</span>(<span class="str">f"  ✅ Video saved: {output_path}"</span>)
+                <span class="kw">return</span> output_path
+            
+            <span class="kw">elif</span> status[<span class="str">"status"</span>] == <span class="str">"failed"</span>:
+                <span class="fn">print</span>(<span class="str">f"  ❌ Job failed: {status.get('error')}"</span>)
+                <span class="kw">break</span>
+    
+    <span class="kw">raise</span> <span class="fn">RuntimeError</span>(<span class="str">f"Video generation failed after {max_retries} attempts"</span>)
+
+
+<span class="kw">def</span> <span class="fn">_download</span>(url: str, path: str) <span class="op">-></span> <span class="kw">None</span>:
+    r = requests.<span class="fn">get</span>(url, stream=<span class="kw">True</span>)
+    <span class="kw">with</span> <span class="fn">open</span>(path, <span class="str">"wb"</span>) <span class="kw">as</span> f:
+        <span class="kw">for</span> chunk <span class="kw">in</span> r.<span class="fn">iter_content</span>(<span class="num">8192</span>):
+            f.<span class="fn">write</span>(chunk)</pre>
+      </div>
+
+      <div class="code-section">
+        <div class="code-header">
+          <span>analytics.py · Instagram Graph API weekly report generator</span>
+          <span class="code-lang">python</span>
+        </div>
+        <pre><span class="kw">import</span> requests
+<span class="kw">import</span> os
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime, timedelta
+
+
+GRAPH_BASE = <span class="str">"https://graph.facebook.com/v21.0"</span>
+TOKEN = os.environ[<span class="str">"INSTAGRAM_ACCESS_TOKEN"</span>]
+ACCOUNT_ID = os.environ[<span class="str">"INSTAGRAM_ACCOUNT_ID"</span>]
+
+
+<span class="kw">def</span> <span class="fn">get_reels_metrics</span>(days_back: int = <span class="num">7</span>) <span class="op">-></span> list[dict]:
+    <span class="str">"""Fetch metrics for all Reels posted in last N days."""</span>
+    since = <span class="fn">int</span>((datetime.<span class="fn">now</span>() - timedelta(days=days_back)).timestamp())
+    
+    <span class="cmt"># Get media list</span>
+    media_resp = requests.<span class="fn">get</span>(
+        <span class="str">f"{GRAPH_BASE}/{ACCOUNT_ID}/media"</span>,
+        params={
+            <span class="str">"access_token"</span>: TOKEN,
+            <span class="str">"fields"</span>: <span class="str">"id,media_type,timestamp,permalink"</span>,
+            <span class="str">"since"</span>: since
+        }
+    )
+    media_list = [
+        m <span class="kw">for</span> m <span class="kw">in</span> media_resp.json().get(<span class="str">"data"</span>, [])
+        <span class="kw">if</span> m[<span class="str">"media_type"</span>] == <span class="str">"REELS"</span>
+    ]
+    
+    results = []
+    <span class="kw">for</span> media <span class="kw">in</span> media_list:
+        insights_resp = requests.<span class="fn">get</span>(
+            <span class="str">f"{GRAPH_BASE}/{media['id']}/insights"</span>,
+            params={
+                <span class="str">"access_token"</span>: TOKEN,
+                <span class="str">"metric"</span>: <span class="str">"plays,reach,likes,comments,shares,saved"</span>
+            }
+        )
+        metrics = {
+            i[<span class="str">"name"</span>]: i[<span class="str">"values"</span>][<span class="num">0</span>][<span class="str">"value"</span>]
+            <span class="kw">for</span> i <span class="kw">in</span> insights_resp.json().get(<span class="str">"data"</span>, [])
+        }
+        results.<span class="fn">append</span>({**media, **metrics})
+    
+    <span class="kw">return</span> results
+
+
+<span class="kw">def</span> <span class="fn">build_weekly_report</span>() <span class="op">-></span> str:
+    metrics = <span class="fn">get_reels_metrics</span>()
+    <span class="kw">if</span> <span class="kw">not</span> metrics:
+        <span class="kw">return</span> <span class="str">"No Reels posted this week."</span>
+    
+    total_plays = <span class="fn">sum</span>(m.<span class="fn">get</span>(<span class="str">"plays"</span>, <span class="num">0</span>) <span class="kw">for</span> m <span class="kw">in</span> metrics)
+    avg_reach = <span class="fn">sum</span>(m.<span class="fn">get</span>(<span class="str">"reach"</span>, <span class="num">0</span>) <span class="kw">for</span> m <span class="kw">in</span> metrics) // <span class="fn">len</span>(metrics)
+    best = <span class="fn">max</span>(metrics, key=<span class="kw">lambda</span> m: m.<span class="fn">get</span>(<span class="str">"plays"</span>, <span class="num">0</span>))
+    
+    report = <span class="str">f"""
+📊 WASALT WEEKLY INSTAGRAM REPORT
+Week ending: {datetime.now().strftime('%B %d, %Y')}
+{'='*40}
+Reels published: {len(metrics)}
+Total plays: {total_plays:,}
+Avg reach: {avg_reach:,}
+Best performer: {best['permalink']}
+  - Plays: {best.get('plays', 0):,}
+  - Shares: {best.get('shares', 0):,}
+  - Saves: {best.get('saved', 0):,}
+{'='*40}
+"""</span>
+    <span class="kw">return</span> report</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- P1 UAT -->
+  <div id="p1-uat">
+    <div class="divider"></div>
+    <div class="section-tag">Phase 1 · UAT</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:20px;">User Acceptance Testing Checklist</h3>
+    <table class="uat-table">
+      <thead><tr><th>Check</th><th>Owner</th><th>Pass Criteria</th><th>Evidence Required</th></tr></thead>
+      <tbody>
+        <tr><td class="check-col">WhatsApp intake flow works end-to-end</td><td class="owner-col">AI Daddy Ops</td><td class="criteria-col">Send WhatsApp message → brief auto-generated → no broken handoff</td><td class="evidence-col">workflow_logs/sample_run.json</td></tr>
+        <tr><td class="check-col">Prompt library approved</td><td class="owner-col">Marketing Approver</td><td class="criteria-col">All priority prompt templates reviewed and signed off</td><td class="evidence-col">approval_record.pdf</td></tr>
+        <tr><td class="check-col">Publishing format compliance</td><td class="owner-col">Content Ops</td><td class="criteria-col">Instagram format standard met in every sample (9:16, 1080p, correct caption)</td><td class="evidence-col">10-post sample audit sheet</td></tr>
+        <tr><td class="check-col">Baseline dashboard live</td><td class="owner-col">Analytics Owner</td><td class="criteria-col">Weekly report auto-generated and sent on schedule</td><td class="evidence-col">dashboard_snapshot.png</td></tr>
+        <tr><td class="check-col">Retry path for failed outputs</td><td class="owner-col">AI Daddy Ops</td><td class="criteria-col">At least one recovery path tested — failed video triggers re-generation</td><td class="evidence-col">failure_drill.log</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- P1 RISKS -->
+  <div class="divider"></div>
+  <div class="section-tag">Phase 1 · Risks</div>
+  <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:20px;">Risks, Assumptions & Exclusions</h3>
+  <div class="risk-grid">
+    <div class="risk-card risk"><div class="risk-type">Risk</div><div class="risk-item">Output inconsistency during prompt tuning</div><div class="risk-mitigation">Mitigation: Weekly metrics reviewed; prompts adjusted immediately if quality score drops</div></div>
+    <div class="risk-card assumption"><div class="risk-type">Assumption</div><div class="risk-item">Client provides timely brand guardrails</div><div class="risk-mitigation">Action: Collect and lock guardrails in kickoff week — block pipeline start if not received</div></div>
+    <div class="risk-card assumption"><div class="risk-type">Assumption</div><div class="risk-item">Existing scheduler remains available</div><div class="risk-mitigation">Action: Use current scheduler as baseline; Plublish replaces it if unavailable</div></div>
+    <div class="risk-card exclusion"><div class="risk-type">Exclusion</div><div class="risk-item">Paid media performance guarantee</div><div class="risk-mitigation">Excluded from scope and contract. Organic reach only in Phase 1.</div></div>
+  </div>
+</section>
+
+<!-- ===================== PHASE 2 ===================== -->
+<section class="section" id="phase2">
+  <div class="phase-header">
+    <div class="phase-num">2</div>
+    <div class="phase-info">
+      <div class="phase-badge p2">● Phase 2</div>
+      <div class="phase-title">Pilot & Optimization</div>
+      <p class="phase-desc">Improve output quality through structured A/B testing. Run 3–5 creative variants weekly, compare performance data, and codify what works into routing rules.</p>
+      <div class="phase-timeline">
+        <div class="pt-pill">Standard: <strong>6 weeks (42 days)</strong></div>
+        <div class="pt-pill">Fast-Track: <strong>4 weeks (28 days)</strong></div>
+        <div class="pt-pill">Starts after: <strong>Phase 1 UAT Pass</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="p2-weeks">
+    <div class="section-tag">Week-by-Week Plan</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:24px;">Standard Track (6 Weeks)</h3>
+
+    <div class="week-grid">
+      <div class="week-card">
+        <div class="week-label" style="background:#2d1b69;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">1–2</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Variant Testing Cadence + Model Routing Rules</div>
+          <ul class="week-tasks">
+            <li>Build variant generator: for each property brief, produce 3 content types (luxury showcase, community lifestyle, investment focus).</li>
+            <li>Integrate Kie.ai router: assign each variant to Higgsfield, Kling 3.0, or Veo 3.1 based on content type.</li>
+            <li>Create routing_rules.json documenting which model handles which content style.</li>
+            <li>Launch weekly variant test calendar — automate batch submission every Monday.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip highlight">Kie.ai</span>
+            <span class="tool-chip">Kling 3.0</span>
+            <span class="tool-chip">Veo 3.1</span>
+            <span class="tool-chip">Higgsfield</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-label" style="background:#2d1b69;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">3–5</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Cover and Caption Optimization Flow</div>
+          <ul class="week-tasks">
+            <li>Integrate Glif for cover art generation: brand-consistent thumbnails at scale.</li>
+            <li>Build caption A/B test: short-form (80 words) vs long-form (180 words) vs emoji-heavy variants.</li>
+            <li>Set benchmark: cover CTR and caption engagement. Track weekly. Remove underperforming formats.</li>
+            <li>Auto-apply winning format to all new content at week's end using OpenClaw workflow rule.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip highlight">Glif API</span>
+            <span class="tool-chip">Claude Opus 4.6</span>
+            <span class="tool-chip">OpenClaw</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-label" style="background:#2d1b69;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">6</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Pilot Optimization Report</div>
+          <ul class="week-tasks">
+            <li>Compile all variant test results: plays, reach, shares, saves by content type and model.</li>
+            <li>Document clear winner patterns: which model performs best for which property type.</li>
+            <li>Update routing_rules.json with evidence-backed rules for Phase 3.</li>
+            <li>Program Lead signs off on optimization report before Phase 3 launch.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip">Python report script</span>
+            <span class="tool-chip">Google Sheets</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- P2 ROUTER CODE -->
+  <div id="p2-routing">
+    <div class="divider"></div>
+    <div class="section-tag">Developer Code</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:20px;">Model Router Implementation</h3>
+
+    <div class="code-section">
+      <div class="code-header">
+        <span>router.py · Kie.ai model routing by content variant type</span>
+        <span class="code-lang">python</span>
+      </div>
+      <pre><span class="kw">import</span> requests
+<span class="kw">import</span> os
+<span class="kw">from</span> enum <span class="kw">import</span> Enum
+
+KIE_BASE = <span class="str">"https://api.kie.ai/v1"</span>
+HEADERS = {<span class="str">"Authorization"</span>: <span class="str">f"Bearer {os.environ['KIE_API_KEY']}"</span>}
+
+
+<span class="kw">class</span> <span class="fn">ContentVariant</span>(Enum):
+    LUXURY_SHOWCASE = <span class="str">"luxury"</span>       <span class="cmt"># Premium property hero shots</span>
+    COMMUNITY_LIFE  = <span class="str">"community"</span>    <span class="cmt"># Neighbourhood lifestyle content</span>
+    INVESTMENT_PITCH = <span class="str">"investment"</span>  <span class="cmt"># ROI-focused, data-driven</span>
+    PROPERTY_TOUR    = <span class="str">"tour"</span>        <span class="cmt"># Walkthrough / interior</span>
+
+
+<span class="cmt"># Routing rules — update weekly based on optimization report
+# Format: variant → (model_id, style_preset, quality_level)</span>
+ROUTING_TABLE = {
+    ContentVariant.LUXURY_SHOWCASE:  (<span class="str">"higgsfield"</span>, <span class="str">"cinematic"</span>,  <span class="str">"ultra"</span>),
+    ContentVariant.COMMUNITY_LIFE:   (<span class="str">"kling-3.0"</span>,   <span class="str">"lifestyle"</span>,  <span class="str">"standard"</span>),
+    ContentVariant.INVESTMENT_PITCH: (<span class="str">"veo-3.1"</span>,     <span class="str">"corporate"</span>,  <span class="str">"standard"</span>),
+    ContentVariant.PROPERTY_TOUR:    (<span class="str">"higgsfield"</span>, <span class="str">"documentary"</span>, <span class="str">"high"</span>),
+}
+
+
+<span class="kw">def</span> <span class="fn">route_and_generate</span>(
+    image_path: str,
+    script: str,
+    variant: ContentVariant,
+    duration: int = <span class="num">30</span>
+) <span class="op">-></span> str:
+    <span class="str">"""Route to correct model via Kie.ai and return video path."""</span>
+    model_id, style, quality = ROUTING_TABLE[variant]
+    
+    <span class="fn">print</span>(<span class="str">f"  🎯 Routing {variant.value} → {model_id} ({style}, {quality})"</span>)
+    
+    <span class="kw">with</span> <span class="fn">open</span>(image_path, <span class="str">"rb"</span>) <span class="kw">as</span> img:
+        resp = requests.<span class="fn">post</span>(
+            <span class="str">f"{KIE_BASE}/generate"</span>,
+            headers=HEADERS,
+            files={<span class="str">"image"</span>: img},
+            data={
+                <span class="str">"model"</span>: model_id,
+                <span class="str">"prompt"</span>: script,
+                <span class="str">"style"</span>: style,
+                <span class="str">"quality"</span>: quality,
+                <span class="str">"duration"</span>: duration,
+                <span class="str">"aspect_ratio"</span>: <span class="str">"9:16"</span>
+            }
+        )
+    resp.<span class="fn">raise_for_status</span>()
+    job_id = resp.json()[<span class="str">"job_id"</span>]
+    
+    <span class="kw">return</span> <span class="fn">poll_for_video</span>(job_id)  <span class="cmt"># same polling logic as video_gen.py</span>
+
+
+<span class="kw">def</span> <span class="fn">generate_variants</span>(
+    image_path: str,
+    brief: dict,
+    scripts: dict[ContentVariant, str]
+) <span class="op">-></span> dict[ContentVariant, str]:
+    <span class="str">"""Generate all variants in parallel (use ThreadPoolExecutor in prod)."""</span>
+    <span class="kw">from</span> concurrent.futures <span class="kw">import</span> ThreadPoolExecutor
+    
+    <span class="kw">def</span> <span class="fn">_gen</span>(item):
+        variant, script = item
+        <span class="kw">return</span> variant, <span class="fn">route_and_generate</span>(image_path, script, variant)
+    
+    <span class="kw">with</span> <span class="fn">ThreadPoolExecutor</span>(max_workers=<span class="num">3</span>) <span class="kw">as</span> pool:
+        results = dict(pool.<span class="fn">map</span>(_gen, scripts.<span class="fn">items</span>()))
+    
+    <span class="kw">return</span> results</pre>
+    </div>
+
+    <div id="p2-testing">
+      <div class="code-section">
+        <div class="code-header">
+          <span>variant_tester.py · Weekly A/B test cycle runner</span>
+          <span class="code-lang">python</span>
+        </div>
+        <pre><span class="kw">import</span> json
+<span class="kw">from</span> datetime <span class="kw">import</span> datetime
+<span class="kw">from</span> analytics <span class="kw">import</span> get_reels_metrics
+<span class="kw">from</span> router <span class="kw">import</span> ContentVariant
+
+
+<span class="kw">def</span> <span class="fn">score_variant_performance</span>(
+    variant_reel_ids: dict[ContentVariant, str]
+) <span class="op">-></span> dict[ContentVariant, float]:
+    <span class="str">"""
+    Pull metrics for each variant Reel published this week.
+    Returns composite engagement score per variant.
+    """</span>
+    <span class="cmt"># Engagement formula: plays×1 + shares×5 + saves×4 + comments×3</span>
+    WEIGHTS = {<span class="str">"plays"</span>: <span class="num">1</span>, <span class="str">"shares"</span>: <span class="num">5</span>, <span class="str">"saved"</span>: <span class="num">4</span>, <span class="str">"comments"</span>: <span class="num">3</span>}
+    
+    scores = {}
+    all_metrics = get_reels_metrics(days_back=<span class="num">7</span>)
+    metrics_by_id = {m[<span class="str">"id"</span>]: m <span class="kw">for</span> m <span class="kw">in</span> all_metrics}
+    
+    <span class="kw">for</span> variant, reel_id <span class="kw">in</span> variant_reel_ids.<span class="fn">items</span>():
+        m = metrics_by_id.<span class="fn">get</span>(reel_id, {})
+        score = <span class="fn">sum</span>(m.<span class="fn">get</span>(k, <span class="num">0</span>) * w <span class="kw">for</span> k, w <span class="kw">in</span> WEIGHTS.<span class="fn">items</span>())
+        scores[variant] = score
+    
+    <span class="kw">return</span> scores
+
+
+<span class="kw">def</span> <span class="fn">update_routing_rules</span>(scores: dict[ContentVariant, float]) <span class="op">-></span> <span class="kw">None</span>:
+    <span class="str">"""
+    Persist weekly winner to routing_history.json.
+    Routing table is updated manually after human review.
+    """</span>
+    winner = <span class="fn">max</span>(scores, key=scores.<span class="fn">get</span>)
+    record = {
+        <span class="str">"week"</span>: datetime.<span class="fn">now</span>().<span class="fn">strftime</span>(<span class="str">"%Y-W%U"</span>),
+        <span class="str">"scores"</span>: {k.value: v <span class="kw">for</span> k, v <span class="kw">in</span> scores.<span class="fn">items</span>()},
+        <span class="str">"winner"</span>: winner.value,
+        <span class="str">"recommendation"</span>: <span class="str">f"Increase {winner.value} volume by 20% next week"</span>
+    }
+    
+    <span class="kw">with</span> <span class="fn">open</span>(<span class="str">"/opt/wasalt/reports/routing_history.json"</span>, <span class="str">"a"</span>) <span class="kw">as</span> f:
+        f.<span class="fn">write</span>(json.<span class="fn">dumps</span>(record) + <span class="str">"\n"</span>)
+    
+    <span class="fn">print</span>(<span class="str">f"📈 Week winner: {winner.value} (score: {scores[winner]:,})"</span>)</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- P2 UAT -->
+  <div id="p2-uat">
+    <div class="divider"></div>
+    <div class="section-tag">Phase 2 · UAT</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:20px;">User Acceptance Testing Checklist</h3>
+    <table class="uat-table">
+      <thead><tr><th>Check</th><th>Owner</th><th>Pass Criteria</th><th>Evidence Required</th></tr></thead>
+      <tbody>
+        <tr><td class="check-col">Variant test cadence running weekly</td><td class="owner-col">AI Daddy Ops</td><td class="criteria-col">3–5 variants tested per cycle, confirmed via weekly test board</td><td class="evidence-col">weekly_test_board screenshot</td></tr>
+        <tr><td class="check-col">Routing rules applied consistently</td><td class="owner-col">Content QA Owner</td><td class="criteria-col">Every production asset has a model tag matching routing_rules.json</td><td class="evidence-col">routing_log_sample.csv</td></tr>
+        <tr><td class="check-col">Packaging quality benchmark met</td><td class="owner-col">Marketing Approver</td><td class="criteria-col">Cover and caption benchmark reached — defined in Phase 1 thresholds</td><td class="evidence-col">before_after_review.pdf</td></tr>
+        <tr><td class="check-col">Learning loop updates documented</td><td class="owner-col">AI Daddy Ops</td><td class="criteria-col">Weekly prompt updates written in change_log.md with rationale</td><td class="evidence-col">change_log.md</td></tr>
+        <tr><td class="check-col">Phase 2 optimization report delivered</td><td class="owner-col">Program Lead</td><td class="criteria-col">Report accepted and signed — includes winner patterns and Phase 3 routing rules</td><td class="evidence-col">signed_report.pdf</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- P2 RISKS -->
+  <div class="divider"></div>
+  <div class="risk-grid">
+    <div class="risk-card assumption"><div class="risk-type">Assumption</div><div class="risk-item">Weekly review cadence is maintained</div><div class="risk-mitigation">Set recurring leadership checkpoint — block next week's production if prior week not reviewed</div></div>
+    <div class="risk-card assumption"><div class="risk-type">Assumption</div><div class="risk-item">Content team can review benchmark samples</div><div class="risk-mitigation">Use lightweight 5-minute checklist; no lengthy meetings required</div></div>
+    <div class="risk-card exclusion"><div class="risk-type">Exclusion</div><div class="risk-item">Cross-platform rollout (TikTok, YouTube Shorts)</div><div class="risk-mitigation">Out of scope. Instagram Reels only in this proposal. Expand in Phase 4 if needed.</div></div>
+  </div>
+</section>
+
+<!-- ===================== PHASE 3 ===================== -->
+<section class="section" id="phase3">
+  <div class="phase-header">
+    <div class="phase-num">3</div>
+    <div class="phase-info">
+      <div class="phase-badge p3">● Phase 3</div>
+      <div class="phase-title">Scale & Hand-off Ready</div>
+      <p class="phase-desc">Scale production volume without lowering quality. Automatic feedback loops update prompts and routing rules weekly. End state: any non-technical operator can run the system.</p>
+      <div class="phase-timeline">
+        <div class="pt-pill">Standard: <strong>6 weeks (42 days)</strong></div>
+        <div class="pt-pill">Fast-Track: <strong>4 weeks (28 days)</strong></div>
+        <div class="pt-pill">Starts after: <strong>Phase 2 sign-off</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="p3-weeks">
+    <div class="section-tag">Week-by-Week Plan</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:24px;">Standard Track (6 Weeks)</h3>
+    <div class="week-grid">
+      <div class="week-card">
+        <div class="week-label" style="background:#064e3b;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">1–2</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Monthly Publishing Playbook (Scaled)</div>
+          <ul class="week-tasks">
+            <li>Write SOP: step-by-step playbook a non-technical operator can run without support.</li>
+            <li>Document all WhatsApp message formats, expected outputs, and escalation paths.</li>
+            <li>Validate: conduct observed run with a non-technical team member.</li>
+            <li>Scale batch size from 30 to 60 videos/month in Plublish scheduler config.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip">Notion SOP</span>
+            <span class="tool-chip">Plublish</span>
+            <span class="tool-chip">OpenClaw</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-label" style="background:#064e3b;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">2–3</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Backup Publishing Path</div>
+          <ul class="week-tasks">
+            <li>Implement fallback: if Plublish API fails, auto-queue to Buffer or manual upload queue.</li>
+            <li>Add Slack/WhatsApp alert when primary path fails — notifies ops team within 5 min.</li>
+            <li>Run fallback drill: simulate Plublish outage, confirm backup publishes successfully.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip highlight">Buffer API (fallback)</span>
+            <span class="tool-chip">OpenClaw alerts</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-label" style="background:#064e3b;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">4–5</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Auto-Feedback Loop + Quality Guardrails at Volume</div>
+          <ul class="week-tasks">
+            <li>Deploy weekly auto-feedback: analytics pull → Claude analyzes → prompt update recommendations generated.</li>
+            <li>Configure safety limits: max prompt drift per week, rollback triggers if avg quality score drops 20%+.</li>
+            <li>Test auto-update deploy with approved safety rules. Verify rollback fires correctly.</li>
+            <li>Seed dance 2.0 — test in Kie.ai router as soon as it becomes available and benchmark vs existing models.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip highlight">OpenClaw auto-feedback</span>
+            <span class="tool-chip">Claude Opus 4.6</span>
+            <span class="tool-chip">Seedance 2.0 (test)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-label" style="background:#064e3b;">
+          <div class="wk">WEEK</div>
+          <div class="wk-num">6</div>
+        </div>
+        <div class="week-body">
+          <div class="week-deliverable">Final Hand-off and Sign-off Pack</div>
+          <ul class="week-tasks">
+            <li>Complete Phase 3 UAT checklist (all 6 checks must pass).</li>
+            <li>Deliver: SOP playbook, routing_rules.json, prompt library, change log, system architecture diagram.</li>
+            <li>Conduct hand-off meeting with Wasalt team — confirm they can operate independently.</li>
+            <li>Client signs Phase 3 acceptance checklist. Project complete.</li>
+          </ul>
+          <div class="week-tools">
+            <span class="tool-chip">Full documentation pack</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- P3 AUTO FEEDBACK CODE -->
+  <div id="p3-auto">
+    <div class="divider"></div>
+    <div class="section-tag">Developer Code</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:20px;">Automatic Feedback Loop</h3>
+
+    <div class="code-section">
+      <div class="code-header">
+        <span>auto_feedback.py · Weekly analytics → prompt update recommendations</span>
+        <span class="code-lang">python</span>
+      </div>
+      <pre><span class="kw">import</span> anthropic
+<span class="kw">import</span> json
+<span class="kw">import</span> os
+<span class="kw">from</span> analytics <span class="kw">import</span> get_reels_metrics
+
+client = anthropic.<span class="fn">Anthropic</span>(api_key=os.environ[<span class="str">"ANTHROPIC_API_KEY"</span>])
+
+<span class="cmt"># Safety limits — NEVER auto-deploy beyond these</span>
+MAX_PROMPT_CHANGE_SCORE = <span class="num">0.30</span>   <span class="cmt"># Max 30% semantic drift allowed</span>
+QUALITY_ROLLBACK_THRESHOLD = <span class="num">0.20</span> <span class="cmt"># Rollback if avg score drops 20%</span>
+
+
+<span class="kw">def</span> <span class="fn">generate_prompt_update</span>(
+    current_prompt: str,
+    weekly_metrics: list[dict],
+    change_log: list[str]
+) <span class="op">-></span> dict:
+    <span class="str">"""
+    Ask Claude to analyze performance and suggest prompt improvements.
+    Returns JSON with suggested changes and confidence score.
+    """</span>
+    metrics_summary = json.<span class="fn">dumps</span>([
+        {<span class="str">"plays"</span>: m.<span class="fn">get</span>(<span class="str">"plays"</span>), <span class="str">"shares"</span>: m.<span class="fn">get</span>(<span class="str">"shares"</span>), 
+         <span class="str">"saves"</span>: m.<span class="fn">get</span>(<span class="str">"saved"</span>), <span class="str">"type"</span>: m.<span class="fn">get</span>(<span class="str">"variant"</span>)}
+        <span class="kw">for</span> m <span class="kw">in</span> weekly_metrics
+    ], indent=<span class="num">2</span>)
+    
+    analysis_prompt = <span class="str">f"""
+You are an Instagram content optimization expert.
+
+Current copywriting prompt:
+{current_prompt}
+
+This week's Reel performance:
+{metrics_summary}
+
+Recent change history:
+{chr(10).join(change_log[-5:])}
+
+Analyze the data and suggest specific prompt improvements.
+Return ONLY valid JSON:
+{{
+  "analysis": "2-3 sentence performance summary",
+  "suggested_prompt": "updated prompt text",
+  "changes_made": ["list of specific changes"],
+  "confidence": 0.0-1.0,
+  "rationale": "why these changes should improve performance"
+}}
+"""</span>
+    
+    msg = client.messages.<span class="fn">create</span>(
+        model=<span class="str">"claude-opus-4-6"</span>,
+        max_tokens=<span class="num">1000</span>,
+        messages=[{<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: analysis_prompt}]
+    )
+    
+    <span class="kw">return</span> json.<span class="fn">loads</span>(msg.content[<span class="num">0</span>].text)
+
+
+<span class="kw">def</span> <span class="fn">safe_apply_update</span>(update: dict, current_prompt: str) <span class="op">-></span> <span class="fn">tuple</span>[bool, str]:
+    <span class="str">"""
+    Apply update only if within safety limits.
+    Returns (applied: bool, reason: str).
+    """</span>
+    <span class="kw">if</span> update[<span class="str">"confidence"</span>] < <span class="num">0.7</span>:
+        <span class="kw">return</span> <span class="kw">False</span>, <span class="str">f"Low confidence: {update['confidence']:.2f} < 0.70"</span>
+    
+    <span class="cmt"># Rough drift check: word overlap</span>
+    current_words = <span class="fn">set</span>(current_prompt.<span class="fn">lower</span>().<span class="fn">split</span>())
+    new_words = <span class="fn">set</span>(update[<span class="str">"suggested_prompt"</span>].<span class="fn">lower</span>().<span class="fn">split</span>())
+    overlap = <span class="fn">len</span>(current_words & new_words) / <span class="fn">len</span>(current_words)
+    drift = <span class="num">1</span> - overlap
+    
+    <span class="kw">if</span> drift > MAX_PROMPT_CHANGE_SCORE:
+        <span class="kw">return</span> <span class="kw">False</span>, <span class="str">f"Change too large: {drift:.0%} drift > {MAX_PROMPT_CHANGE_SCORE:.0%} limit"</span>
+    
+    <span class="cmt"># Safe to apply — write to prompts/active_prompt.txt</span>
+    <span class="kw">with</span> <span class="fn">open</span>(<span class="str">"/opt/wasalt/prompts/active_prompt.txt"</span>, <span class="str">"w"</span>) <span class="kw">as</span> f:
+        f.<span class="fn">write</span>(update[<span class="str">"suggested_prompt"</span>])
+    
+    <span class="kw">return</span> <span class="kw">True</span>, <span class="str">f"Applied (confidence: {update['confidence']:.2f}, drift: {drift:.0%})"</span>
+
+
+<span class="kw">def</span> <span class="fn">check_quality_rollback</span>(current_avg: float, baseline_avg: float) <span class="op">-></span> bool:
+    <span class="str">"""Return True if we need to rollback to previous prompt."""</span>
+    drop = (baseline_avg - current_avg) / baseline_avg <span class="kw">if</span> baseline_avg > <span class="num">0</span> <span class="kw">else</span> <span class="num">0</span>
+    <span class="kw">if</span> drop >= QUALITY_ROLLBACK_THRESHOLD:
+        <span class="fn">print</span>(<span class="str">f"🚨 ROLLBACK: Quality dropped {drop:.0%}. Reverting prompt."</span>)
+        <span class="kmt">import</span> shutil
+        shutil.<span class="fn">copy</span>(
+            <span class="str">"/opt/wasalt/prompts/previous_prompt.txt"</span>,
+            <span class="str">"/opt/wasalt/prompts/active_prompt.txt"</span>
+        )
+        <span class="kw">return</span> <span class="kw">True</span>
+    <span class="kw">return</span> <span class="kw">False</span>
+
+
+<span class="cmt"># Schedule this to run every Monday morning at 6 AM</span>
+<span class="cmt"># Add to crontab: 0 6 * * 1 cd /opt/wasalt && .venv/bin/python auto_feedback.py</span></pre>
+    </div>
+
+    <div class="code-section">
+      <div class="code-header">
+        <span>crontab config · All scheduled jobs for the system</span>
+        <span class="code-lang">bash</span>
+      </div>
+      <pre><span class="cmt"># Wasalt AI Video OS — Crontab Configuration
+# crontab -e   (as wasalt user on VPS)</span>
+
+<span class="cmt"># Analytics: Pull Instagram metrics every Sunday midnight</span>
+<span class="num">0 0 * * 0</span>  cd /opt/wasalt && .venv/bin/python analytics.py >> logs/analytics.log 2>&1
+
+<span class="cmt"># Auto-feedback: Run prompt optimizer every Monday 6 AM</span>
+<span class="num">0 6 * * 1</span>  cd /opt/wasalt && .venv/bin/python auto_feedback.py >> logs/feedback.log 2>&1
+
+<span class="cmt"># Weekly report: Email/WhatsApp report every Monday 8 AM</span>
+<span class="num">0 8 * * 1</span>  cd /opt/wasalt && .venv/bin/python reports/weekly_report.py >> logs/reports.log 2>&1
+
+<span class="cmt"># Health check: Ping all APIs and alert if any are down (every 4 hours)</span>
+<span class="num">0 */4 * * *</span>  cd /opt/wasalt && .venv/bin/python health_check.py >> logs/health.log 2>&1
+
+<span class="cmt"># Cleanup: Remove raw assets older than 30 days (saves disk space)</span>
+<span class="num">0 2 1 * *</span>  find /opt/wasalt/assets -name "*.mp4" -mtime +30 -delete</pre>
+    </div>
+  </div>
+
+  <!-- P3 UAT -->
+  <div id="p3-uat">
+    <div class="divider"></div>
+    <div class="section-tag">Phase 3 · UAT</div>
+    <h3 style="font-family:'Syne',sans-serif;font-weight:700;font-size:20px;margin-bottom:20px;">User Acceptance Testing Checklist</h3>
+    <table class="uat-table">
+      <thead><tr><th>Check</th><th>Owner</th><th>Pass Criteria</th><th>Evidence Required</th></tr></thead>
+      <tbody>
+        <tr><td class="check-col">Playbook usable by non-technical operator</td><td class="owner-col">Content Ops Lead</td><td class="criteria-col">Operator runs full production cycle without any developer support</td><td class="evidence-col">observed_run_recording</td></tr>
+        <tr><td class="check-col">Backup path works</td><td class="owner-col">AI Daddy Ops</td><td class="criteria-col">Publishing succeeds when Plublish is manually downed — Buffer fallback fires</td><td class="evidence-col">fallback_test.log</td></tr>
+        <tr><td class="check-col">Weekly auto-feedback produced</td><td class="owner-col">OpenClaw workflow</td><td class="criteria-col">At least one recommendation cycle completed with change logged</td><td class="evidence-col">recommendation.log</td></tr>
+        <tr><td class="check-col">Auto-update deploy works</td><td class="owner-col">OpenClaw workflow</td><td class="criteria-col">Approved safety rules trigger automatic deployment of prompt update</td><td class="evidence-col">deployment.log</td></tr>
+        <tr><td class="check-col">Automatic rollback fires</td><td class="owner-col">OpenClaw workflow</td><td class="criteria-col">System reverts to previous prompt when quality threshold is breached in drill</td><td class="evidence-col">rollback_drill.log</td></tr>
+        <tr><td class="check-col">Final sign-off pack delivered</td><td class="owner-col">Program Lead</td><td class="criteria-col">Client approves ongoing operating model and signs acceptance form</td><td class="evidence-col">signed_acceptance.pdf</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- P3 RISKS -->
+  <div class="divider"></div>
+  <div class="risk-grid">
+    <div class="risk-card risk"><div class="risk-type">Risk</div><div class="risk-item">Automatic updates may over-correct</div><div class="risk-mitigation">Hard safety limits (max 30% drift) + automatic rollback if quality drops 20%+</div></div>
+    <div class="risk-card risk"><div class="risk-type">Risk</div><div class="risk-item">Primary model path (Higgsfield/Kie.ai) fails</div><div class="risk-mitigation">Tested backup path routes to secondary model; ops alerted within 5 minutes</div></div>
+    <div class="risk-card assumption"><div class="risk-type">Assumption</div><div class="risk-item">Quality thresholds defined before automation</div><div class="risk-mitigation">Lock thresholds during Phase 2 optimization report — prerequisite for Phase 3 launch</div></div>
+    <div class="risk-card assumption"><div class="risk-type">Assumption</div><div class="risk-item">Weekly analytics data is complete</div><div class="risk-mitigation">Validate Instagram Graph API data feed every Monday before auto-feedback runs</div></div>
+    <div class="risk-card exclusion"><div class="risk-type">Exclusion</div><div class="risk-item">Guaranteed business KPIs</div><div class="risk-mitigation">Phase 3 commits to process quality and operational control only, not follower or revenue targets</div></div>
+  </div>
+</section>
+
+<!-- ===================== HANDOFF ===================== -->
+<section class="section" id="p3-handoff" style="background:var(--ink);color:var(--paper);">
+  <div style="max-width:800px;">
+    <div class="section-tag" style="color:rgba(245,243,238,0.4);">Final Deliverable</div>
+    <h2 class="section-title" style="color:var(--paper);">Hand-off Pack Contents</h2>
+    <p class="section-desc" style="color:rgba(245,243,238,0.6);">Everything delivered at project completion for Wasalt to operate independently.</p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:32px;">
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:20px;">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--phase1);margin-bottom:12px;">Documentation</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> SOP playbook (non-technical operator version)</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> System architecture diagram</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Phase 1–3 change log</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Escalation path and support contacts</li>
+        </ul>
+      </div>
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:20px;">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--phase2);margin-bottom:12px;">Code & Config</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Full pipeline codebase (GitHub repo)</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> routing_rules.json (evidence-backed)</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Approved prompt library (locked)</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Crontab + VPS configuration backup</li>
+        </ul>
+      </div>
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:20px;">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--phase3);margin-bottom:12px;">Assets</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Instagram template pack v1 (hooks, covers, captions)</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Analytics dashboard (live Sheets link)</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Optimization report (Phases 2 winners)</li>
+        </ul>
+      </div>
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:20px;">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.15em;text-transform:uppercase;color:var(--yellow);margin-bottom:12px;">Acceptance</div>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Phase 3 UAT checklist (all 6 passed)</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Signed client acceptance form</li>
+          <li style="font-size:13px;color:rgba(245,243,238,0.7);padding-left:20px;position:relative;"><span style="position:absolute;left:0;color:var(--accent);">→</span> Observed operator run recording</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <span>Wasalt AI Video OS · Developer Guide · v1.0 · Feb 2026</span>
+  <span>Prepared from AI Daddy roadmap document · Instagram Reels only · 3-phase implementation</span>
+</footer>
+
+</body>
+</html>
